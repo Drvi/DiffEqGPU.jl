@@ -151,6 +151,9 @@ if GROUP == "CPU"
     @time @safetestset "Allocation Tests" begin
         include("alloc_tests.jl")
     end
+    @time @safetestset "Adaptive step limits" begin
+        include("gpu_kernel_de/adaptive_limits.jl")
+    end
 end
 
 if GROUP == "JLArrays"

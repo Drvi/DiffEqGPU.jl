@@ -110,6 +110,7 @@ mutable struct GPUARosenbrock23Integrator{
     abstol::TOL
     reltol::TOL
     internalnorm::N       # function that computes the error EEst based on state
+    limits::AdaptiveLimits{T}
     retcode::DiffEqBase.ReturnCode.T
 end
 
@@ -121,7 +122,8 @@ const GPUARB23I = GPUARosenbrock23Integrator
         abstol::TOL, reltol::TOL,
         internalnorm::N, tstops::TS,
         callback::CB,
-        saveat::ST
+        saveat::ST,
+        limits::AdaptiveLimits{T} = AdaptiveLimits(alg, T)
     ) where {
         F, P, S, T, N, TOL, TS,
         CB, ST,
@@ -172,6 +174,7 @@ const GPUARB23I = GPUARosenbrock23Integrator
         abstol,
         reltol,
         internalnorm,
+        limits,
         DiffEqBase.ReturnCode.Default
     )
 end
@@ -300,6 +303,7 @@ mutable struct GPUARodas4Integrator{
     abstol::TOL
     reltol::TOL
     internalnorm::N       # function that computes the error EEst based on state
+    limits::AdaptiveLimits{T}
     retcode::DiffEqBase.ReturnCode.T
 end
 
@@ -311,7 +315,8 @@ const GPUARodas4I = GPUARodas4Integrator
         abstol::TOL, reltol::TOL,
         internalnorm::N, tstops::TS,
         callback::CB,
-        saveat::ST
+        saveat::ST,
+        limits::AdaptiveLimits{T} = AdaptiveLimits(alg, T)
     ) where {
         F, P, S, T, N, TOL, TS,
         CB, ST,
@@ -361,6 +366,7 @@ const GPUARodas4I = GPUARodas4Integrator
         abstol,
         reltol,
         internalnorm,
+        limits,
         DiffEqBase.ReturnCode.Default
     )
 end
@@ -482,6 +488,7 @@ mutable struct GPUARodas5PIntegrator{
     abstol::TOL
     reltol::TOL
     internalnorm::N       # function that computes the error EEst based on state
+    limits::AdaptiveLimits{T}
     retcode::DiffEqBase.ReturnCode.T
 end
 
@@ -493,7 +500,8 @@ const GPUARodas5PI = GPUARodas5PIntegrator
         abstol::TOL, reltol::TOL,
         internalnorm::N, tstops::TS,
         callback::CB,
-        saveat::ST
+        saveat::ST,
+        limits::AdaptiveLimits{T} = AdaptiveLimits(alg, T)
     ) where {
         F, P, S, T, N, TOL, TS,
         CB, ST,
@@ -544,6 +552,7 @@ const GPUARodas5PI = GPUARodas5PIntegrator
         abstol,
         reltol,
         internalnorm,
+        limits,
         DiffEqBase.ReturnCode.Default
     )
 end
@@ -664,6 +673,7 @@ mutable struct GPUAKvaerno3Integrator{
     abstol::TOL
     reltol::TOL
     internalnorm::N       # function that computes the error EEst based on state
+    limits::AdaptiveLimits{T}
     retcode::DiffEqBase.ReturnCode.T
 end
 
@@ -675,7 +685,8 @@ const GPUAKvaerno3I = GPUAKvaerno3Integrator
         abstol::TOL, reltol::TOL,
         internalnorm::N, tstops::TS,
         callback::CB,
-        saveat::ST
+        saveat::ST,
+        limits::AdaptiveLimits{T} = AdaptiveLimits(alg, T)
     ) where {
         F, P, S, T, N, TOL, TS,
         CB, ST,
@@ -726,6 +737,7 @@ const GPUAKvaerno3I = GPUAKvaerno3Integrator
         abstol,
         reltol,
         internalnorm,
+        limits,
         DiffEqBase.ReturnCode.Default
     )
 end
@@ -846,6 +858,7 @@ mutable struct GPUAKvaerno5Integrator{
     abstol::TOL
     reltol::TOL
     internalnorm::N       # function that computes the error EEst based on state
+    limits::AdaptiveLimits{T}
     retcode::DiffEqBase.ReturnCode.T
 end
 
@@ -857,7 +870,8 @@ const GPUAKvaerno5I = GPUAKvaerno5Integrator
         abstol::TOL, reltol::TOL,
         internalnorm::N, tstops::TS,
         callback::CB,
-        saveat::ST
+        saveat::ST,
+        limits::AdaptiveLimits{T} = AdaptiveLimits(alg, T)
     ) where {
         F, P, S, T, N, TOL, TS,
         CB, ST,
@@ -908,6 +922,7 @@ const GPUAKvaerno5I = GPUAKvaerno5Integrator
         abstol,
         reltol,
         internalnorm,
+        limits,
         DiffEqBase.ReturnCode.Default
     )
 end

@@ -66,13 +66,9 @@ end
 #############################Adaptive Version#####################################
 
 @muladd @inline function step!(integ::GPUAT5I{false, S, T}, ts, us) where {S, T}
-    beta1, beta2, qmax, qmin, gamma, qoldinit,
-        _ = build_adaptive_controller_cache(
-        integ.alg,
-        T
-    )
+    beta1, beta2, qmax, qmin, gamma, qoldinit, _ = integ.limits.controller
     c1, c2, c3, c4, c5, c6 = integ.cs
-    dt = integ.dtnew
+    dt = min(integ.dtnew, integ.limits.dtmax)
     t = integ.t
     p = integ.p
     tf = integ.tf
@@ -99,7 +95,7 @@ end
     EEst = convert(T, Inf)
 
     while EEst > T(1.0)
-        dt < T(1.0e-14) && error("dt<dtmin")
+        dt < integ.limits.dtmin && error("dt<dtmin")
 
         tmp = uprev + dt * a21 * k1
         k2 = f(tmp, p, t + c1 * dt)

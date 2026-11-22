@@ -92,6 +92,7 @@ mutable struct GPUATsit5Integrator{IIP, S, T, ST, P, F, N, TOL, Q, TS, CB, AlgTy
     abstol::TOL
     reltol::TOL
     internalnorm::N       # function that computes the error EEst based on state
+    limits::AdaptiveLimits{T}
     retcode::DiffEqBase.ReturnCode.T
 end
 
@@ -192,6 +193,7 @@ mutable struct GPUAV7Integrator{IIP, S, T, ST, P, F, N, TOL, Q, TS, CB, TabType,
     abstol::TOL
     reltol::TOL
     internalnorm::N       # function that computes the error EEst based on state
+    limits::AdaptiveLimits{T}
     retcode::DiffEqBase.ReturnCode.T
 end
 
@@ -289,6 +291,7 @@ mutable struct GPUAV9Integrator{IIP, S, T, ST, P, F, N, TOL, Q, TS, CB, TabType,
     abstol::TOL
     reltol::TOL
     internalnorm::N       # function that computes the error EEst based on state
+    limits::AdaptiveLimits{T}
     retcode::DiffEqBase.ReturnCode.T
 end
 
@@ -343,7 +346,8 @@ end
         abstol::TOL, reltol::TOL,
         internalnorm::N, tstops::TS,
         callback::CB,
-        saveat::ST
+        saveat::ST,
+        limits::AdaptiveLimits{T} = AdaptiveLimits(alg, T)
     ) where {F, P, S, T, N, TOL, TS, CB, ST}
     cs, as, btildes, rs = SimpleDiffEq._build_atsit5_caches(T)
 
@@ -397,6 +401,7 @@ end
         abstol,
         reltol,
         internalnorm,
+        limits,
         DiffEqBase.ReturnCode.Default
     )
 end
@@ -452,7 +457,8 @@ end
         abstol::TOL, reltol::TOL,
         internalnorm::N, tstops::TS,
         callback::CB,
-        saveat::ST
+        saveat::ST,
+        limits::AdaptiveLimits{T} = AdaptiveLimits(alg, T)
     ) where {F, P, S, T, N, TOL, TS, CB, ST}
     !IIP && @assert S <: SArray
 
@@ -508,6 +514,7 @@ end
         abstol,
         reltol,
         internalnorm,
+        limits,
         DiffEqBase.ReturnCode.Default
     )
 end
@@ -563,7 +570,8 @@ end
         abstol::TOL, reltol::TOL,
         internalnorm::N, tstops::TS,
         callback::CB,
-        saveat::ST
+        saveat::ST,
+        limits::AdaptiveLimits{T} = AdaptiveLimits(alg, T)
     ) where {F, P, S, T, N, TOL, TS, CB, ST}
     !IIP && @assert S <: SArray
 
@@ -619,6 +627,7 @@ end
         abstol,
         reltol,
         internalnorm,
+        limits,
         DiffEqBase.ReturnCode.Default
     )
 end

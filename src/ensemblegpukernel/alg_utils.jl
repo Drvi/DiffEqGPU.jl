@@ -32,3 +32,37 @@ function alg_autodiff(alg::GPUODEAlgorithm)
 end
 
 alg_autodiff(::GPUODEImplicitAlgorithm{AD}) where {AD} = AD
+
+"""
+    AdaptiveLimits(alg, T; dtmin = 1.0e-14, dtmax = Inf, maxiters = typemax(Int),
+        beta1 = nothing, beta2 = nothing, qmax = nothing, qmin = nothing, gamma = nothing)
+
+The step limits and the step-size controller of an adaptive `EnsembleGPUKernel` solve, in the
+time type `T`. A step below `dtmin` throws `dt<dtmin`. No step is longer than `dtmax`. More than
+`maxiters` steps throw. A controller constant left at `nothing` keeps the value of `alg`.
+"""
+struct AdaptiveLimits{T}
+    dtmin::T
+    dtmax::T
+    maxiters::Int
+    # beta1, beta2, qmax, qmin, gamma, qoldinit, qold
+    controller::NTuple{7, T}
+end
+
+function AdaptiveLimits(
+        alg, ::Type{T}; dtmin = 1.0e-14, dtmax = Inf, maxiters = typemax(Int),
+        beta1 = nothing, beta2 = nothing, qmax = nothing, qmin = nothing, gamma = nothing
+    ) where {T}
+    b1, b2, qmx, qmn, g, qoldinit, qold = build_adaptive_controller_cache(alg, T)
+    controller = (
+        T(something(beta1, b1)), T(something(beta2, b2)), T(something(qmax, qmx)),
+        T(something(qmin, qmn)), T(something(gamma, g)), qoldinit, qold,
+    )
+    return AdaptiveLimits{T}(T(dtmin), T(dtmax), Int(maxiters), controller)
+end
+
+# Packed like the scalar kernel arguments: GPU reverse kernels take no active arguments.
+function _pack_kernel_scalar(backend, x::AdaptiveLimits)
+    return within_autodiff() ? _kernel_transfer(backend, fill(x)) : x
+end
+_pack_kernel_scalar(::CPU, x::AdaptiveLimits) = x

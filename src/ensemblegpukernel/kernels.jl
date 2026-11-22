@@ -4,6 +4,7 @@
 @inline _load_kernel_arg(x::Number) = x
 @inline _load_kernel_arg(x::AbstractArray{<:Any, 0}) = @inbounds x[]
 @inline _load_kernel_arg(x::AbstractArray) = x
+@inline _load_kernel_arg(x::AdaptiveLimits) = x
 
 @muladd @kernel function ode_solve_kernel(
         probs, alg, _us, _ts, _dt, callback,
@@ -75,12 +76,14 @@ end
         probs, alg, _us, _ts, _dt, callback, tstops,
         _abstol, _reltol,
         saveat,
+        _limits,
         ::Val{save_everystep}
     ) where {save_everystep}
     i = @index(Global, Linear)
     dt = _load_kernel_arg(_dt)
     abstol = _load_kernel_arg(_abstol)
     reltol = _load_kernel_arg(_reltol)
+    limits = _load_kernel_arg(_limits)
 
     prob = @inbounds probs[i]
     ts = @inbounds view(_ts, :, i)
@@ -102,7 +105,7 @@ end
             alg, prob.f, false, u0, prob.tspan[1], prob.tspan[2], dt,
             p_init,
             abstol, reltol, DiffEqBase.ODE_DEFAULT_NORM, tstops, callback,
-            saveat
+            saveat, limits
         )
 
         integ.cur_t = 0
@@ -117,7 +120,9 @@ end
             @inbounds us[1] = u0
         end
 
+        steps = 0
         while integ.t < tspan[2] && integ.retcode != DiffEqBase.ReturnCode.Terminated
+            (steps += 1) > limits.maxiters && error("maxiters")
             saved_in_cb = step!(integ, ts, us)
             !saved_in_cb && savevalues!(integ, ts, us)
         end
