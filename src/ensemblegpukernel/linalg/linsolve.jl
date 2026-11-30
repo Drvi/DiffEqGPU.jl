@@ -100,9 +100,35 @@ end
             throw(DimensionMismatch("Left and right hand side first dimensions do not match in backdivide (got sizes $Sa and $Sb)"))
         end
     end
+    if length(Sb) == 1 && Sa[1] == Sa[2]
+        return quote
+            @_inline_meta
+            loop_linear_solve(a, b)
+        end
+    end
     return quote
         @_inline_meta
         LUp = static_lu(a)
         LUp.U \ (LUp.L \ $(length(Sb) > 1 ? :(b[LUp.p, :]) : :(b[LUp.p])))
     end
+end
+
+# `a \ b` for a square `a` and one right-hand side: the LU of the array ensemble with partial
+# pivoting, on stack copies. The generated LU of `static_lu` grows with the size in compile time, stack
+# and run time. The loops stay in bounds, so the copies do not escape to the heap. A singular `a` gives
+# non-finite values.
+@inline function loop_linear_solve(
+        a::StaticMatrix{N, N, Ta}, b::StaticVector{N, Tb}
+    ) where {N, Ta, Tb}
+    T = typeof((one(Ta) * zero(Tb) + one(Ta) * zero(Tb)) / one(Ta))
+    LU = MMatrix{N, N, T}(a)
+    x = StaticArrays.MVector{N, T}(b)
+    ipiv = StaticArrays.MVector{N, Int}(undef)
+    generic_lufact!(LU, N, ipiv)
+    @inbounds for k in 1:N
+        p = ipiv[k]
+        p != k && ((x[k], x[p]) = (x[p], x[k]))
+    end
+    naivesolve!(LU, x, N)
+    return similar_type(b, T)(x)
 end
