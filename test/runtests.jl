@@ -65,6 +65,9 @@ end
     include("gpu_kernel_de/tsit5_accuracy.jl")
     include("gpu_kernel_de/tsit5_i_controller.jl")
 end
+@time @safetestset "GPU Kernelized save_idxs" begin
+    include("gpu_kernel_de/save_idxs.jl")
+end
 @time @safetestset "GPU Kernelized Non Stiff ODE DiscreteCallback" begin
     include("gpu_kernel_de/gpu_ode_discrete_callbacks.jl")
 end

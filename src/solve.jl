@@ -15,6 +15,7 @@ function SciMLBase.__solve(
         rng_func = SciMLBase.default_rng_func,
         kwargs...
     )
+    ensemblealg isa EnsembleArrayAlgorithm && check_no_array_save_idxs(kwargs)
     if trajectories == 1
         return SciMLBase.__solve(
             ensembleprob, alg, EnsembleSerial(); trajectories = 1,
@@ -47,6 +48,10 @@ function SciMLBase.__solve(
 
     if alg isa GPUTsit5IController && cpu_trajectories != 0
         throw(ArgumentError("GPUTsit5IController requires cpu_offload = 0."))
+    end
+    # The CPU solvers of the offloaded trajectories save the whole state.
+    if get(kwargs, :save_idxs, nothing) !== nothing && cpu_trajectories != 0
+        throw(ArgumentError("`save_idxs` requires cpu_offload = 0."))
     end
 
     num_batches = gpu_trajectories ÷ batch_size

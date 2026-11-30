@@ -22,6 +22,7 @@ solution collection without the `EnsembleSolution` construction performed by `so
 
 Additional solver keywords are forwarded to the underlying differential-equation solve.
 Only keywords supported by the selected algorithm and ensemble implementation are valid.
+`save_idxs` is not supported and throws an `ArgumentError`.
 
 # Returns
 
@@ -50,6 +51,7 @@ function vectorized_map_solve(
         adaptive;
         kwargs...
     )
+    check_no_array_save_idxs(kwargs)
 
     # Keep an n×1 matrix for singleton state batches (lower-level API contract).
     u0 = hcat([Array(probs[i].u0) for i in 1:length(I)]...)

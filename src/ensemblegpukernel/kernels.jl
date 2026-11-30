@@ -8,14 +8,14 @@
 @muladd @kernel function ode_solve_kernel(
         probs, alg, _us, _ts, _dt, callback,
         tstops,
-        saveat, ::Val{save_everystep}
+        saveat, save_idxs, ::Val{save_everystep}
     ) where {save_everystep}
     i = @index(Global, Linear)
     dt = _load_kernel_arg(_dt)
 
     prob = @inbounds probs[i]
     ts = @inbounds view(_ts, :, i)
-    us = @inbounds view(_us, :, i)
+    us = saved_column(@inbounds(view(_us, :, i)), save_idxs)
 
     _saveat = get(prob.kwargs, :saveat, nothing)
     saveat = _saveat === nothing ? saveat : _saveat
@@ -74,7 +74,7 @@ end
 @muladd @kernel function ode_asolve_kernel(
         probs, alg, _us, _ts, _dt, callback, tstops,
         _abstol, _reltol,
-        saveat,
+        saveat, save_idxs,
         ::Val{save_everystep}
     ) where {save_everystep}
     i = @index(Global, Linear)
@@ -84,7 +84,7 @@ end
 
     prob = @inbounds probs[i]
     ts = @inbounds view(_ts, :, i)
-    us = @inbounds view(_us, :, i)
+    us = saved_column(@inbounds(view(_us, :, i)), save_idxs)
 
     _saveat = get(prob.kwargs, :saveat, nothing)
     saveat = _saveat === nothing ? saveat : _saveat

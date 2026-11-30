@@ -65,6 +65,19 @@ probs = cu(probs)
 Note that the core is the function `DiffEqGPU.vectorized_solve` which is the solver for the CUDA-based `probs`
 which uses the manually converted problems, and returns `us` which is a vector of CuArrays for the solution.
 
+Both functions accept the common solver option `save_idxs`. Each saved value is then `u[save_idxs]`: an integer
+saves one state as a scalar, and a vector of integers saves an `SVector` of those states. This makes `us`, and
+its copy to the host, smaller when only some states are needed:
+
+```@example lower_level
+@time CUDA.@sync ts, us = DiffEqGPU.vectorized_asolve(
+    probs, prob, GPUTsit5();
+    save_everystep = false, dt = 0.1f0, save_idxs = [1, 3]
+)
+```
+
+`solve` with `EnsembleGPUKernel` passes `save_idxs` to these functions. It requires `cpu_offload = 0`.
+
 Similarly, there exists a lower-level API for `EnsembleGPUArray` as well, primarily for benchmarking purposes. The solution
 returned for state (`sol.u`) is a matrix having columns as different parameter-parallel solutions for the ensemble problem.
 An example is shown below:
