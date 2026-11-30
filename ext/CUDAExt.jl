@@ -8,7 +8,8 @@ end
 DiffEqGPU.maxthreads(::CUDABackend) = 256
 DiffEqGPU.maybe_prefer_blocks(::CUDABackend) = CUDABackend(; prefer_blocks = true)
 
-function DiffEqGPU.lufact!(::CUDABackend, W)
+# cuBLAS chooses its own launch configuration.
+function DiffEqGPU.lufact!(::CUDABackend, W; workgroupsize::Union{Nothing, Int} = nothing)
     CUDA.CUBLAS.getrf_strided_batched!(W, false)
     return nothing
 end

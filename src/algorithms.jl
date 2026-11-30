@@ -35,8 +35,9 @@ right-hand side cannot be compiled into one fused `EnsembleGPUKernel` solve.
   - `backend`: the `KernelAbstractions` backend used for the batched computation.
   - `cpu_offload`: the fraction of trajectories solved on the CPU. The default is `0.2`.
   - `workgroupsize`: the number of trajectories per workgroup in the batched kernels (the
-    right-hand side, the Jacobian and time-gradient kernels, and the callbacks), or `nothing`
-    for `DiffEqGPU.workgroupsize(backend, n)`.
+    right-hand side, the Jacobian, LU, linear-solve and time-gradient kernels, and the
+    callbacks), or `nothing` for `DiffEqGPU.workgroupsize(backend, n)`. On CUDA, cuBLAS
+    factorizes the Jacobians with its own launch configuration.
 
 # Arguments
 
