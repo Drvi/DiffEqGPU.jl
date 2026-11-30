@@ -88,6 +88,9 @@ if GROUP != "OpenCL"
     end
 end
 
+@time @safetestset "Workgroup size" begin
+    include("workgroupsize.jl")
+end
 @time @safetestset "GPU Kernelized Auto-Conversion tests" begin
     include("gpu_kernel_de/conversions.jl")
 end

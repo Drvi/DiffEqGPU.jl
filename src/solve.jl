@@ -444,13 +444,13 @@ function batch_solve_up_kernel(
         ts,
             us = vectorized_asolve(
             probs, ensembleprob.prob, alg;
-            kwargs..., callback = _callback
+            kwargs..., callback = _callback, workgroupsize = ensemblealg.workgroupsize
         )
     else
         ts,
             us = vectorized_solve(
             probs, ensembleprob.prob, alg;
-            kwargs..., callback = _callback
+            kwargs..., callback = _callback, workgroupsize = ensemblealg.workgroupsize
         )
     end
     solus = _kernel_transfer(CPU(), us)
@@ -488,7 +488,7 @@ function batch_solve_up(ensembleprob, probs, alg, ensemblealg, I, u0, p; kwargs.
 
     _alg = ensemble_array_alg(alg, probs[1].f, len)
     _callback = generate_callback(probs[1], length(I), ensemblealg; kwargs...)
-    prob = generate_problem(probs[1], u0, p, jac_prototype, colorvec)
+    prob = generate_problem(probs[1], u0, p, jac_prototype, colorvec; kernel_workgroupsize = ensemble_workgroupsize(ensemblealg))
 
     sol = solve(
         prob, _alg; internalnorm = TrajectoryNorm(len), kwargs...,
@@ -586,7 +586,7 @@ function ChainRulesCore.rrule(
 
     _alg = ensemble_array_alg(alg, probs[1].f, len)
     _callback = generate_callback(probs[1], length(I), ensemblealg)
-    prob = generate_problem(probs[1], u0, pdual, jac_prototype, colorvec)
+    prob = generate_problem(probs[1], u0, pdual, jac_prototype, colorvec; kernel_workgroupsize = ensemble_workgroupsize(ensemblealg))
 
     sol = solve(
         prob, _alg; internalnorm = TrajectoryNorm(len), kwargs...,

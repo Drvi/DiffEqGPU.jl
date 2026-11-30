@@ -2,7 +2,7 @@
     vectorized_solve(
         probs, prob::Union{ODEProblem, SDEProblem}, alg; dt,
         saveat = nothing, save_everystep = true, debug = false,
-        callback = CallbackSet(nothing), tstops = nothing
+        callback = CallbackSet(nothing), tstops = nothing, workgroupsize = nothing
     )
 
 Run a fixed-step `EnsembleGPUKernel` solve on a batch of compatible problems. This is a
@@ -30,6 +30,8 @@ instead of a collection of `EnsembleSolution`s.
     interface.
   - `callback`: a GPU-compatible callback set. The default is `CallbackSet(nothing)`.
   - `tstops`: optional additional stopping times.
+  - `workgroupsize`: the number of trajectories per workgroup of the kernel (a thread block
+    on CUDA, a threadgroup on Metal). `nothing`, the default, lets the backend choose.
 
 # Returns
 
@@ -83,7 +85,7 @@ function vectorized_solve(
         dt, saveat = nothing,
         save_everystep = true,
         debug = false, callback = CallbackSet(nothing), tstops = nothing,
-        kwargs...
+        workgroupsize = nothing, kwargs...
     )
     backend = get_backend(probs)
     backend = maybe_prefer_blocks(backend)
@@ -135,7 +137,7 @@ function vectorized_solve(
     ode_solve_kernel(backend)(
         probs, alg, us, ts, _pack_kernel_scalar(backend, dt), callback, tstops,
         saveat_converted, Val(save_everystep);
-        ndrange = length(probs)
+        ndrange = length(probs), workgroupsize
     )
 
     return ts, us
@@ -147,6 +149,7 @@ function vectorized_solve(
         dt, saveat = nothing,
         save_everystep = true,
         debug = false,
+        workgroupsize = nothing,
         kwargs...
     )
     backend = get_backend(probs)
@@ -206,7 +209,7 @@ function vectorized_solve(
 
     kernel(
         probs, us, ts, dt, saveat_converted, Val(save_everystep);
-        ndrange = length(probs)
+        ndrange = length(probs), workgroupsize
     )
     return ts, us
 end
@@ -216,7 +219,7 @@ end
         probs, prob::ODEProblem, alg; dt = 0.1f0,
         saveat = nothing, save_everystep = false, abstol = 1.0f-6,
         reltol = 1.0f-3, debug = false, callback = CallbackSet(nothing),
-        tstops = nothing
+        tstops = nothing, workgroupsize = nothing
     )
 
 Run an adaptive `EnsembleGPUKernel` ODE solve on a batch of compatible problems. This is a
@@ -244,6 +247,8 @@ instead of a collection of `EnsembleSolution`s.
   - `debug`: accepted for compatibility with the vectorized solver interface.
   - `callback`: a GPU-compatible callback set. The default is `CallbackSet(nothing)`.
   - `tstops`: optional additional stopping times.
+  - `workgroupsize`: the number of trajectories per workgroup of the kernel (a thread block
+    on CUDA, a threadgroup on Metal). `nothing`, the default, lets the backend choose.
 
 # Returns
 
@@ -271,7 +276,7 @@ function vectorized_asolve(
         save_everystep = false,
         abstol = 1.0f-6, reltol = 1.0f-3,
         debug = false, callback = CallbackSet(nothing), tstops = nothing,
-        kwargs...
+        workgroupsize = nothing, kwargs...
     )
 
     backend = get_backend(probs)
@@ -353,7 +358,7 @@ function vectorized_asolve(
         probs, alg, us, ts, _pack_kernel_scalar(backend, dt), callback, tstops,
         _pack_kernel_scalar(backend, abstol), _pack_kernel_scalar(backend, reltol),
         saveat_converted, Val(save_everystep);
-        ndrange = length(probs)
+        ndrange = length(probs), workgroupsize
     )
 
     return ts, us

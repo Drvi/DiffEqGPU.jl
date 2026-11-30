@@ -27,12 +27,13 @@ function generate_problem(
         u0,
         p,
         jac_prototype,
-        colorvec
+        colorvec;
+        kernel_workgroupsize = nothing
     )
     _f = let f = prob.f.f, kernel = DiffEqBase.isinplace(prob) ? gpu_kernel : gpu_kernel_oop
         function (du, u, p, t)
             version = get_backend(u)
-            wgs = workgroupsize(version, size(u, 2))
+            wgs = array_workgroupsize(kernel_workgroupsize, version, size(u, 2))
             return kernel(version)(
                 f, du, u, p, t; ndrange = size(u, 2),
                 workgroupsize = wgs
@@ -46,7 +47,7 @@ function generate_problem(
 
             function (W, u, p, gamma, t)
                 version = get_backend(u)
-                wgs = workgroupsize(version, size(u, 2))
+                wgs = array_workgroupsize(kernel_workgroupsize, version, size(u, 2))
                 kernel(version)(
                     jac, W, u, p, gamma, t;
                     ndrange = size(u, 2),
@@ -60,7 +61,7 @@ function generate_problem(
 
             function (W, u, p, gamma, t)
                 version = get_backend(u)
-                wgs = workgroupsize(version, size(u, 2))
+                wgs = array_workgroupsize(kernel_workgroupsize, version, size(u, 2))
                 kernel(version)(
                     jac, W, u, p, gamma, t;
                     ndrange = size(u, 2),
@@ -80,7 +81,7 @@ function generate_problem(
 
             function (J, u, p, t)
                 version = get_backend(u)
-                wgs = workgroupsize(version, size(u, 2))
+                wgs = array_workgroupsize(kernel_workgroupsize, version, size(u, 2))
                 return kernel(version)(
                     tgrad, J, u, p, t;
                     ndrange = size(u, 2),
@@ -106,7 +107,7 @@ function generate_problem(
     )
 end
 
-function generate_problem(prob::SDEProblem, u0, p, jac_prototype, colorvec)
+function generate_problem(prob::SDEProblem, u0, p, jac_prototype, colorvec; kernel_workgroupsize = nothing)
     if prob.noise_rate_prototype !== nothing
         error("Incompatible problem detected. EnsembleGPUArray currently requires `prob.noise_rate_prototype === nothing`, i.e. only diagonal noise is currently supported. Track https://github.com/SciML/DiffEqGPU.jl/issues/331 for more information.")
     end
@@ -114,7 +115,7 @@ function generate_problem(prob::SDEProblem, u0, p, jac_prototype, colorvec)
     _f = let f = prob.f.f, kernel = DiffEqBase.isinplace(prob) ? gpu_kernel : gpu_kernel_oop
         function (du, u, p, t)
             version = get_backend(u)
-            wgs = workgroupsize(version, size(u, 2))
+            wgs = array_workgroupsize(kernel_workgroupsize, version, size(u, 2))
             return kernel(version)(
                 f, du, u, p, t;
                 ndrange = size(u, 2),
@@ -126,7 +127,7 @@ function generate_problem(prob::SDEProblem, u0, p, jac_prototype, colorvec)
     _g = let f = prob.f.g, kernel = DiffEqBase.isinplace(prob) ? gpu_kernel : gpu_kernel_oop
         function (du, u, p, t)
             version = get_backend(u)
-            wgs = workgroupsize(version, size(u, 2))
+            wgs = array_workgroupsize(kernel_workgroupsize, version, size(u, 2))
             return kernel(version)(
                 f, du, u, p, t;
                 ndrange = size(u, 2),
@@ -141,7 +142,7 @@ function generate_problem(prob::SDEProblem, u0, p, jac_prototype, colorvec)
 
             function (W, u, p, gamma, t)
                 version = get_backend(u)
-                wgs = workgroupsize(version, size(u, 2))
+                wgs = array_workgroupsize(kernel_workgroupsize, version, size(u, 2))
                 kernel(version)(
                     jac, W, u, p, gamma, t;
                     ndrange = size(u, 2),
@@ -155,7 +156,7 @@ function generate_problem(prob::SDEProblem, u0, p, jac_prototype, colorvec)
 
             function (W, u, p, gamma, t)
                 version = get_backend(u)
-                wgs = workgroupsize(version, size(u, 2))
+                wgs = array_workgroupsize(kernel_workgroupsize, version, size(u, 2))
                 kernel(version)(
                     jac, W, u, p, gamma, t;
                     ndrange = size(u, 2),
@@ -175,7 +176,7 @@ function generate_problem(prob::SDEProblem, u0, p, jac_prototype, colorvec)
 
             function (J, u, p, t)
                 version = get_backend(u)
-                wgs = workgroupsize(version, size(u, 2))
+                wgs = array_workgroupsize(kernel_workgroupsize, version, size(u, 2))
                 return kernel(version)(
                     tgrad, J, u, p, t;
                     ndrange = size(u, 2),

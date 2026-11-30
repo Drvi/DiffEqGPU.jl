@@ -24,7 +24,7 @@ solve(ensemble_prob, Tsit5(), ensemblealg; trajectories = 100)
 struct EnsembleCPUArray <: EnsembleArrayAlgorithm end
 
 """
-    EnsembleGPUArray(backend, cpu_offload = 0.2)
+    EnsembleGPUArray(backend, cpu_offload = 0.2; workgroupsize = nothing)
 
 An `EnsembleArrayAlgorithm` that uses one kernel per trajectory while storing the
 trajectories in a batched array. This is the appropriate choice when the ODE solver or
@@ -34,6 +34,9 @@ right-hand side cannot be compiled into one fused `EnsembleGPUKernel` solve.
 
   - `backend`: the `KernelAbstractions` backend used for the batched computation.
   - `cpu_offload`: the fraction of trajectories solved on the CPU. The default is `0.2`.
+  - `workgroupsize`: the number of trajectories per workgroup in the batched kernels (the
+    right-hand side, the Jacobian and time-gradient kernels, and the callbacks), or `nothing`
+    for `DiffEqGPU.workgroupsize(backend, n)`.
 
 # Arguments
 
@@ -42,6 +45,7 @@ right-hand side cannot be compiled into one fused `EnsembleGPUKernel` solve.
   - `cpu_offload`: the fraction of trajectories to offload to CPU execution. The
     two-argument constructor stores this value as a `Float64`; the one-argument constructor
     defaults to `0.2`.
+  - `workgroupsize`: a positive integer, or `nothing` (the default) for the backend's size.
 
 # Returns
 
@@ -119,13 +123,14 @@ monteprob = EnsembleProblem(prob; prob_func, safetycopy = false)
 )
 ```
 """
-struct EnsembleGPUArray{Backend} <: EnsembleArrayAlgorithm
+struct EnsembleGPUArray{Backend, W <: Union{Nothing, Int}} <: EnsembleArrayAlgorithm
     backend::Backend
     cpu_offload::Float64
+    workgroupsize::W
 end
 
 """
-    EnsembleGPUKernel(backend, cpu_offload = 0.0)
+    EnsembleGPUKernel(backend, cpu_offload = 0.0; workgroupsize = nothing)
 
 A massively parallel ensemble algorithm that generates one GPU kernel for the complete
 fixed-step ODE or SDE solve. It minimizes kernel-launch overhead, at the cost of stricter
@@ -135,6 +140,8 @@ requirements on the problem and solver.
 
   - `dev`: the `KernelAbstractions` backend used to launch the fused kernel.
   - `cpu_offload`: the fraction of trajectories solved on the CPU. The default is `0.0`.
+  - `workgroupsize`: the number of trajectories per workgroup of the fused kernel (a thread
+    block on CUDA, a threadgroup on Metal), or `nothing` for the backend's choice.
 
 # Arguments
 
@@ -143,6 +150,7 @@ requirements on the problem and solver.
   - `cpu_offload`: the fraction of trajectories to offload to CPU execution. The
     two-argument constructor stores this value as a `Float64`; the one-argument constructor
     defaults to `0.0`.
+  - `workgroupsize`: a positive integer, or `nothing` (the default) for the backend's choice.
 
 # Returns
 
@@ -202,9 +210,10 @@ monteprob = EnsembleProblem(prob; prob_func, safetycopy = false)
 )
 ```
 """
-struct EnsembleGPUKernel{Dev} <: EnsembleKernelAlgorithm
+struct EnsembleGPUKernel{Dev, W <: Union{Nothing, Int}} <: EnsembleKernelAlgorithm
     dev::Dev
     cpu_offload::Float64
+    workgroupsize::W
 end
 
 cpu_alg = Dict(
@@ -215,12 +224,22 @@ cpu_alg = Dict(
 
 # Work around the fact that Zygote cannot handle the task system
 # Work around the fact that Zygote isderiving fails with constants?
-function EnsembleGPUArray(dev)
-    return EnsembleGPUArray(dev, 0.2)
+function EnsembleGPUArray(dev, cpu_offload = 0.2; workgroupsize::Union{Nothing, Integer} = nothing)
+    return EnsembleGPUArray(dev, Float64(cpu_offload), _checked_workgroupsize(workgroupsize))
 end
 
-function EnsembleGPUKernel(dev)
-    return EnsembleGPUKernel(dev, 0.0)
+function EnsembleGPUKernel(dev, cpu_offload = 0.0; workgroupsize::Union{Nothing, Integer} = nothing)
+    return EnsembleGPUKernel(dev, Float64(cpu_offload), _checked_workgroupsize(workgroupsize))
+end
+
+# The workgroup size that an array ensemble sets for its kernels, `nothing` for the default.
+ensemble_workgroupsize(ensemblealg::EnsembleGPUArray) = ensemblealg.workgroupsize
+ensemble_workgroupsize(_) = nothing
+
+_checked_workgroupsize(::Nothing) = nothing
+function _checked_workgroupsize(n::Integer)
+    n > 0 || throw(ArgumentError("`workgroupsize` must be positive, got $n"))
+    return Int(n)
 end
 
 function ChainRulesCore.rrule(::Type{<:EnsembleGPUArray})
