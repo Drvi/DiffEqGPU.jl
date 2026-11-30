@@ -81,6 +81,8 @@ This introduces the following limitations on its usage:
     approach.
   - To use multiple GPUs over clusters, one must manually set up one process per GPU. See
     the multi-GPU tutorial for more details.
+  - The common solver option `save_idxs` is not supported and throws an `ArgumentError`.
+    `EnsembleGPUKernel` supports it.
 
 !!! warn
 
@@ -162,6 +164,7 @@ right-hand sides, callbacks, or solver combinations throw when the ensemble is s
     + GPUTsit5
     + GPUVern7
     + GPUVern9
+  - The common solver option `save_idxs` requires `cpu_offload = 0`.
   - To use multiple GPUs over clusters, one must manually set up one process per GPU. See
     the multi-GPU tutorial for more details.
 

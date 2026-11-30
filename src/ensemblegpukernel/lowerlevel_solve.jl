@@ -1,7 +1,7 @@
 """
     vectorized_solve(
         probs, prob::Union{ODEProblem, SDEProblem}, alg; dt,
-        saveat = nothing, save_everystep = true, debug = false,
+        saveat = nothing, save_everystep = true, save_idxs = nothing, debug = false,
         callback = CallbackSet(nothing), tstops = nothing
     )
 
@@ -26,6 +26,10 @@ instead of a collection of `EnsembleSolution`s.
   - `saveat`: optional scalar, vector, or range of output times. `nothing` uses the regular
     time grid implied by `dt`.
   - `save_everystep`: whether to retain every fixed-step state when `saveat === nothing`.
+  - `save_idxs`: the states to save, as in the common solver options: `nothing` saves the
+    whole state, an integer saves that state as a scalar, and a vector or tuple of integers
+    (or symbolic variables, for a problem with a symbolic system) saves that subset as an
+    `SVector`. Each saved value is `u[save_idxs]`.
   - `debug`: reserved debugging option; it is accepted for compatibility with the solver
     interface.
   - `callback`: a GPU-compatible callback set. The default is `CallbackSet(nothing)`.
@@ -34,7 +38,7 @@ instead of a collection of `EnsembleSolution`s.
 # Returns
 
 A pair `(ts, us)`. `ts` contains the saved times and `us` contains the corresponding
-states, with one batch trajectory per column. The arrays remain on the selected backend.
+saved states, with one batch trajectory per column. The arrays remain on the selected backend.
 
 # Throws
 
@@ -81,13 +85,14 @@ _init_time_matrix!(ts::Array, t0) = fill!(ts, t0)
 function vectorized_solve(
         probs, prob::ODEProblem, alg;
         dt, saveat = nothing,
-        save_everystep = true,
+        save_everystep = true, save_idxs = nothing,
         debug = false, callback = CallbackSet(nothing), tstops = nothing,
         kwargs...
     )
     backend = get_backend(probs)
     backend = maybe_prefer_blocks(backend)
 
+    idxs = kernel_save_idxs(prob, save_idxs)
     prob = convert(ImmutableODEProblem, prob)
     dt = convert(eltype(prob.tspan), dt)
     saveat_converted = nothing
@@ -104,7 +109,7 @@ function vectorized_solve(
         end
         ts = allocate(backend, typeof(dt), (len, length(probs)))
         _init_time_matrix!(ts, prob.tspan[1])
-        us = allocate(backend, typeof(prob.u0), (len, length(probs)))
+        us = allocate(backend, saved_type(prob.u0, idxs), (len, length(probs)))
     else
         Tt = eltype(prob.tspan)
         saveat_converted = if saveat isa AbstractRange
@@ -123,7 +128,7 @@ function vectorized_solve(
         saveat_converted = adapt(backend, saveat_converted)
         ts = allocate(backend, typeof(dt), (length(saveat_converted), length(probs)))
         _init_time_matrix!(ts, prob.tspan[1])
-        us = allocate(backend, typeof(prob.u0), (length(saveat_converted), length(probs)))
+        us = allocate(backend, saved_type(prob.u0, idxs), (length(saveat_converted), length(probs)))
     end
 
     tstops = adapt(backend, tstops)
@@ -134,7 +139,7 @@ function vectorized_solve(
 
     ode_solve_kernel(backend)(
         probs, alg, us, ts, _pack_kernel_scalar(backend, dt), callback, tstops,
-        saveat_converted, Val(save_everystep);
+        saveat_converted, idxs, Val(save_everystep);
         ndrange = length(probs)
     )
 
@@ -145,13 +150,14 @@ end
 function vectorized_solve(
         probs, prob::SDEProblem, alg;
         dt, saveat = nothing,
-        save_everystep = true,
+        save_everystep = true, save_idxs = nothing,
         debug = false,
         kwargs...
     )
     backend = get_backend(probs)
     backend = maybe_prefer_blocks(backend)
 
+    idxs = kernel_save_idxs(prob, save_idxs)
     dt = convert(eltype(prob.tspan), dt)
     saveat_converted = nothing
     if saveat === nothing
@@ -162,7 +168,7 @@ function vectorized_solve(
         end
         ts = allocate(backend, typeof(dt), (len, length(probs)))
         _init_time_matrix!(ts, prob.tspan[1])
-        us = allocate(backend, typeof(prob.u0), (len, length(probs)))
+        us = allocate(backend, saved_type(prob.u0, idxs), (len, length(probs)))
     else
         # Get the time type from the problem
         Tt = eltype(prob.tspan)
@@ -185,7 +191,7 @@ function vectorized_solve(
 
         ts = allocate(backend, typeof(dt), (length(saveat_converted), length(probs)))
         _init_time_matrix!(ts, prob.tspan[1])
-        us = allocate(backend, typeof(prob.u0), (length(saveat_converted), length(probs)))
+        us = allocate(backend, saved_type(prob.u0, idxs), (length(saveat_converted), length(probs)))
     end
     if saveat_converted !== nothing
         saveat_converted = adapt(backend, saveat_converted)
@@ -205,7 +211,7 @@ function vectorized_solve(
     end
 
     kernel(
-        probs, us, ts, dt, saveat_converted, Val(save_everystep);
+        probs, us, ts, dt, saveat_converted, idxs, Val(save_everystep);
         ndrange = length(probs)
     )
     return ts, us
@@ -214,7 +220,7 @@ end
 """
     vectorized_asolve(
         probs, prob::ODEProblem, alg; dt = 0.1f0,
-        saveat = nothing, save_everystep = false, abstol = 1.0f-6,
+        saveat = nothing, save_everystep = false, save_idxs = nothing, abstol = 1.0f-6,
         reltol = 1.0f-3, debug = false, callback = CallbackSet(nothing),
         tstops = nothing
     )
@@ -239,6 +245,10 @@ instead of a collection of `EnsembleSolution`s.
   - `saveat`: optional scalar, vector, or range of output times. `nothing` uses adaptive
     internal steps and the value of `save_everystep`.
   - `save_everystep`: whether to retain the adaptive internal steps. Defaults to `false`.
+  - `save_idxs`: the states to save, as in the common solver options: `nothing` saves the
+    whole state, an integer saves that state as a scalar, and a vector or tuple of integers
+    (or symbolic variables, for a problem with a symbolic system) saves that subset as an
+    `SVector`. Each saved value is `u[save_idxs]`.
   - `abstol`: absolute error tolerance. Defaults to `1.0f-6`.
   - `reltol`: relative error tolerance. Defaults to `1.0f-3`.
   - `debug`: accepted for compatibility with the vectorized solver interface.
@@ -247,8 +257,8 @@ instead of a collection of `EnsembleSolution`s.
 
 # Returns
 
-A pair `(ts, us)` containing the saved times and states, with one batch trajectory per
-column. The arrays remain on the selected backend.
+A pair `(ts, us)` containing the saved times and saved states, with one batch trajectory
+per column. The arrays remain on the selected backend.
 
 # Throws
 
@@ -268,7 +278,7 @@ function vectorized_asolve end
 function vectorized_asolve(
         probs, prob::ODEProblem, alg;
         dt = 0.1f0, saveat = nothing,
-        save_everystep = false,
+        save_everystep = false, save_idxs = nothing,
         abstol = 1.0f-6, reltol = 1.0f-3,
         debug = false, callback = CallbackSet(nothing), tstops = nothing,
         kwargs...
@@ -320,6 +330,7 @@ function vectorized_asolve(
         saveat_converted = nothing
     end
 
+    idxs = kernel_save_idxs(prob, save_idxs)
     prob = convert(ImmutableODEProblem, prob)
     dt = convert(eltype(prob.tspan), dt)
 
@@ -331,11 +342,11 @@ function vectorized_asolve(
         end
         ts = allocate(backend, typeof(dt), (len, length(probs)))
         _init_time_matrix!(ts, prob.tspan[1])
-        us = allocate(backend, typeof(prob.u0), (len, length(probs)))
+        us = allocate(backend, saved_type(prob.u0, idxs), (len, length(probs)))
     else
         ts = allocate(backend, typeof(dt), (length(saveat_converted), length(probs)))
         _init_time_matrix!(ts, prob.tspan[1])
-        us = allocate(backend, typeof(prob.u0), (length(saveat_converted), length(probs)))
+        us = allocate(backend, saved_type(prob.u0, idxs), (length(saveat_converted), length(probs)))
     end
 
     us = adapt(backend, us)
@@ -352,7 +363,7 @@ function vectorized_asolve(
     ode_asolve_kernel(backend)(
         probs, alg, us, ts, _pack_kernel_scalar(backend, dt), callback, tstops,
         _pack_kernel_scalar(backend, abstol), _pack_kernel_scalar(backend, reltol),
-        saveat_converted, Val(save_everystep);
+        saveat_converted, idxs, Val(save_everystep);
         ndrange = length(probs)
     )
 

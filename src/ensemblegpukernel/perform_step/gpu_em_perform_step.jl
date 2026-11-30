@@ -1,6 +1,6 @@
 @muladd @kernel function em_kernel(
         @Const(probs), _us, _ts, dt,
-        saveat, ::Val{save_everystep}
+        saveat, save_idxs, ::Val{save_everystep}
     ) where {save_everystep}
     i = @index(Global, Linear)
     # get the actual problem for this thread
@@ -8,7 +8,7 @@
     Random.seed!(prob.seed)
     # get the input/output arrays for this thread
     ts = @inbounds view(_ts, :, i)
-    us = @inbounds view(_us, :, i)
+    us = saved_column(@inbounds(view(_us, :, i)), save_idxs)
     _saveat = get(prob.kwargs, :saveat, nothing)
     saveat = _saveat === nothing ? saveat : _saveat
     f = prob.f
