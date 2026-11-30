@@ -542,12 +542,29 @@ end
     naivesolve!(_W, _u, len)
 end
 
-function generic_lufact!(A::AbstractMatrix{T}, minmn) where {T}
+# LU factorization of `A` in place: the unit lower factor below the diagonal, the upper factor on and
+# above it. With a vector `ipiv`, partial pivoting exchanges row `k` with row `ipiv[k]` at step `k`.
+# Without one, the factorization does not pivot. Inlined, like the substitutions below, so that the
+# stack copies of `loop_linear_solve` do not escape to the heap.
+@inline function generic_lufact!(A::AbstractMatrix{T}, minmn, ipiv = nothing) where {T}
     m = n = minmn
     #@cuprintf "\n\nbefore lufact!\n"
     #__printjac(A, ii)
     #@cuprintf "\n"
     @inbounds for k in 1:minmn
+        if ipiv !== nothing
+            p, amax = k, abs(A[k, k])
+            for i in (k + 1):m
+                a = abs(A[i, k])
+                a > amax && ((p, amax) = (i, a))
+            end
+            ipiv[k] = p
+            if p != k
+                for j in 1:n
+                    A[k, j], A[p, j] = A[p, j], A[k, j]
+                end
+            end
+        end
         #@cuprintf "inner factorization loop\n"
         # Scale first column
         Akkinv = inv(A[k, k])
@@ -574,7 +591,7 @@ struct MyU{T} # UpperTriangular
     data::T
 end
 
-function naivesub!(A::MyU, b::AbstractVector, n)
+@inline function naivesub!(A::MyU, b::AbstractVector, n)
     x = b
     @inbounds for j in n:-1:1
         xj = x[j] = A.data[j, j] \ b[j]
@@ -584,7 +601,7 @@ function naivesub!(A::MyU, b::AbstractVector, n)
     end
     return nothing
 end
-function naivesub!(A::MyL, b::AbstractVector, n)
+@inline function naivesub!(A::MyL, b::AbstractVector, n)
     x = b
     @inbounds for j in 1:n
         xj = x[j]
@@ -595,7 +612,7 @@ function naivesub!(A::MyL, b::AbstractVector, n)
     return nothing
 end
 
-function naivesolve!(A::AbstractMatrix, x::AbstractVector, n)
+@inline function naivesolve!(A::AbstractMatrix, x::AbstractVector, n)
     naivesub!(MyL(A), x, n)
     naivesub!(MyU(A), x, n)
     return nothing

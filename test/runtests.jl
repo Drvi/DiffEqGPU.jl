@@ -74,6 +74,9 @@ end
 @time @safetestset "GPU Kernelized Stiff ODE DiscreteCallback" begin
     include("gpu_kernel_de/stiff_ode/gpu_ode_discrete_callbacks.jl")
 end
+@time @safetestset "GPU Kernelized linear_solve" begin
+    include("gpu_kernel_de/linear_solve.jl")
+end
 
 @time @safetestset "GPU Kernelized ForwardDiff tests" begin
     include("gpu_kernel_de/forward_diff.jl")
