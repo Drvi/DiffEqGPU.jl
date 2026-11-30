@@ -8,7 +8,7 @@ function generate_callback(callback::ContinuousCallback, I, ensemblealg)
 
     condition = function (out, u, t, integrator)
         version = get_backend(u)
-        wgs = workgroupsize(version, size(u, 2))
+        wgs = array_workgroupsize(ensemble_workgroupsize(ensemblealg), version, size(u, 2))
         continuous_condition_kernel(version)(
             _condition, out, u, t, integrator.p;
             ndrange = size(u, 2),
@@ -19,7 +19,7 @@ function generate_callback(callback::ContinuousCallback, I, ensemblealg)
 
     affect! = function (integrator, simultaneous_events::AbstractVector)
         version = get_backend(integrator.u)
-        wgs = workgroupsize(version, size(integrator.u, 2))
+        wgs = array_workgroupsize(ensemble_workgroupsize(ensemblealg), version, size(integrator.u, 2))
         # DiffEqBase passes a `@view` of its host mask buffer. GPU backends only have a
         # memcpy path for `Array` sources, so materialize the view to avoid scalar indexing.
         host_events = convert(Vector{eltype(simultaneous_events)}, simultaneous_events)

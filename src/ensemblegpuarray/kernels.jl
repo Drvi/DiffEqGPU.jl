@@ -220,6 +220,11 @@ function workgroupsize(backend, n)
     return min(maxthreads(backend), n)
 end
 
+# The workgroup size of an array-ensemble kernel over `n` trajectories: the ensemble's own size,
+# or `workgroupsize(backend, n)` when it sets none.
+array_workgroupsize(::Nothing, backend, n) = workgroupsize(backend, n)
+array_workgroupsize(size::Int, backend, n) = size
+
 @muladd @kernel function W_kernel(
         jac, W, @Const(u),
         @Const(params::AbstractArray{ParamWrapper{P, T}}), @Const(gamma),

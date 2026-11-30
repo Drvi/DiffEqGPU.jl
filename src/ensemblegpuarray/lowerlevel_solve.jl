@@ -99,7 +99,7 @@ function vectorized_map_solve_up(prob, alg, ensemblealg, I, u0, p; kwargs...)
 
     _alg = ensemble_array_alg(alg, prob.f, len)
     _callback = generate_callback(prob, length(I), ensemblealg; kwargs...)
-    prob = generate_problem(prob, u0, p, jac_prototype, colorvec)
+    prob = generate_problem(prob, u0, p, jac_prototype, colorvec; kernel_workgroupsize = ensemble_workgroupsize(ensemblealg))
 
     return sol = solve(
         prob, _alg; kwargs..., callback = _callback, merge_callbacks = false,

@@ -140,7 +140,7 @@ function generate_callback(
 
     condition = function (u, t, integrator)
         version = get_backend(u)
-        wgs = workgroupsize(version, size(u, 2))
+        wgs = array_workgroupsize(ensemble_workgroupsize(ensemblealg), version, size(u, 2))
         discrete_condition_kernel(version)(
             _condition, cur, u, t, integrator.p;
             ndrange = size(u, 2),
@@ -151,7 +151,7 @@ function generate_callback(
 
     affect! = function (integrator)
         version = get_backend(integrator.u)
-        wgs = workgroupsize(version, size(integrator.u, 2))
+        wgs = array_workgroupsize(ensemble_workgroupsize(ensemblealg), version, size(integrator.u, 2))
         return discrete_affect!_kernel(version)(
             _affect!, cur, integrator.u, integrator.t,
             integrator.p;
