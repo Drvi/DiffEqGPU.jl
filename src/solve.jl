@@ -491,7 +491,7 @@ function batch_solve_up(ensembleprob, probs, alg, ensemblealg, I, u0, p; kwargs.
         colorvec = nothing
     end
 
-    _alg = ensemble_array_alg(alg, probs[1].f, len)
+    _alg = ensemble_array_alg(alg, probs[1].f, len, ensemble_workgroupsize(ensemblealg))
     _callback = generate_callback(probs[1], length(I), ensemblealg; kwargs...)
     prob = generate_problem(probs[1], u0, p, jac_prototype, colorvec; kernel_workgroupsize = ensemble_workgroupsize(ensemblealg))
 
@@ -589,7 +589,7 @@ function ChainRulesCore.rrule(
         colorvec = nothing
     end
 
-    _alg = ensemble_array_alg(alg, probs[1].f, len)
+    _alg = ensemble_array_alg(alg, probs[1].f, len, ensemble_workgroupsize(ensemblealg))
     _callback = generate_callback(probs[1], length(I), ensemblealg)
     prob = generate_problem(probs[1], u0, pdual, jac_prototype, colorvec; kernel_workgroupsize = ensemble_workgroupsize(ensemblealg))
 

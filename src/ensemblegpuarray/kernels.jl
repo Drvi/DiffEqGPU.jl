@@ -398,7 +398,7 @@ end
 end
 
 """
-    lufact!(backend, W)
+    lufact!(backend, W; workgroupsize = nothing)
 
 Factorize each square matrix in a batched matrix array in place without pivoting.
 
@@ -412,6 +412,9 @@ factorization without zero pivots.
   - `backend`: the execution backend.
   - `W`: a three-dimensional array whose first two dimensions contain one matrix per batch
     index.
+  - `workgroupsize`: the number of matrices per workgroup of the generic kernel, or `nothing`
+    for `DiffEqGPU.workgroupsize(backend, size(W, 3))`. The CPU and CUDA methods do not
+    launch that kernel and ignore it.
 
 # Returns
 
@@ -424,12 +427,12 @@ W = reshape([2.0f0, 0.0f0, 0.0f0, 3.0f0], 2, 2, 1)
 lufact!(CPU(), W)
 ```
 """
-function lufact!(backend::KernelAbstractions.Backend, W)
+function lufact!(backend::KernelAbstractions.Backend, W; workgroupsize::Union{Nothing, Int} = nothing)
     nfacts = size(W, 3)
     iszero(nfacts) && return nothing
     lufact!_kernel(backend)(
         W, size(W, 1); ndrange = nfacts,
-        workgroupsize = workgroupsize(backend, nfacts)
+        workgroupsize = array_workgroupsize(workgroupsize, backend, nfacts)
     )
     return nothing
 end
@@ -440,7 +443,7 @@ end
     generic_lufact!(_W, len)
 end
 
-function lufact!(::CPU, W)
+function lufact!(::CPU, W; workgroupsize::Union{Nothing, Int} = nothing)
     len = size(W, 1)
     for i in 1:size(W, 3)
         _W = @inbounds @view(W[:, :, i])
@@ -458,7 +461,7 @@ end
 ### GPU Factorization
 """
     LinSolveGPUSplitFactorize()
-    LinSolveGPUSplitFactorize(len, nfacts)
+    LinSolveGPUSplitFactorize(len, nfacts, workgroupsize = nothing)
 
 A parameter-parallel `SciMLLinearSolveAlgorithm` for applying pre-factorized
 per-trajectory linear systems on a KernelAbstractions backend.
@@ -467,11 +470,14 @@ per-trajectory linear systems on a KernelAbstractions backend.
 
   - `len::Int`: the size of each factored linear system.
   - `nfacts::Int`: the number of factorizations stored in the batched factorization array.
+  - `workgroupsize::Union{Nothing, Int}`: the number of systems per workgroup of the solve
+    kernel, or `nothing` for `DiffEqGPU.workgroupsize(backend, nfacts)`.
 
 # Arguments
 
   - `len::Int`: the size of each factored linear system.
   - `nfacts::Int`: the number of factorizations stored in the batched factorization array.
+  - `workgroupsize`: a positive integer, or `nothing` (the default) for the backend's size.
 
 Most users do not need to construct this directly; `EnsembleGPUArray` installs it for
 compatible stiff ensemble solves.
@@ -489,7 +495,9 @@ linsolve = LinSolveGPUSplitFactorize(3, 256)
 struct LinSolveGPUSplitFactorize <: LinearSolve.SciMLLinearSolveAlgorithm
     len::Int
     nfacts::Int
+    workgroupsize::Union{Nothing, Int}
 end
+LinSolveGPUSplitFactorize(len, nfacts) = LinSolveGPUSplitFactorize(len, nfacts, nothing)
 LinSolveGPUSplitFactorize() = LinSolveGPUSplitFactorize(0, 0)
 
 LinearSolve.needs_concrete_A(::LinSolveGPUSplitFactorize) = true
@@ -499,7 +507,7 @@ function LinearSolve.init_cacheval(
         maxiters::Int, abstol, reltol, verbose::Union{Bool, LinearSolve.LinearVerbosity},
         assumptions::LinearSolve.OperatorAssumptions
     )
-    return LinSolveGPUSplitFactorize(linsol.len, length(u) ÷ linsol.len)
+    return LinSolveGPUSplitFactorize(linsol.len, length(u) ÷ linsol.len, linsol.workgroupsize)
 end
 
 function SciMLBase.solve!(
@@ -512,7 +520,7 @@ function SciMLBase.solve!(
     x = cache.u
     version = get_backend(b)
     copyto!(x, b)
-    wgs = workgroupsize(version, p.nfacts)
+    wgs = array_workgroupsize(p.workgroupsize, version, p.nfacts)
     # Note that the matrix is already factorized, only ldiv is needed.
     ldiv!_kernel(version)(
         A, x, p.len, p.nfacts;
@@ -526,7 +534,7 @@ end
 function (p::LinSolveGPUSplitFactorize)(x, A, b, update_matrix = false; kwargs...)
     version = get_backend(b)
     copyto!(x, b)
-    wgs = workgroupsize(version, p.nfacts)
+    wgs = array_workgroupsize(p.workgroupsize, version, p.nfacts)
     ldiv!_kernel(version)(
         A, x, p.len, p.nfacts;
         ndrange = p.nfacts,
@@ -536,7 +544,7 @@ function (p::LinSolveGPUSplitFactorize)(x, A, b, update_matrix = false; kwargs..
 end
 
 function (p::LinSolveGPUSplitFactorize)(::Type{Val{:init}}, f, u0_prototype)
-    return LinSolveGPUSplitFactorize(size(u0_prototype)...)
+    return LinSolveGPUSplitFactorize(size(u0_prototype)..., p.workgroupsize)
 end
 
 @muladd @kernel function ldiv!_kernel(W, u, @Const(len), @Const(nfacts))

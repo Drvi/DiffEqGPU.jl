@@ -53,7 +53,7 @@ function generate_problem(
                     ndrange = size(u, 2),
                     workgroupsize = wgs
                 )
-                return lufact!(version, W)
+                return lufact!(version, W; workgroupsize = wgs)
             end
         end
         _Wfact!_t = let jac = prob.f.jac,
@@ -67,7 +67,7 @@ function generate_problem(
                     ndrange = size(u, 2),
                     workgroupsize = wgs
                 )
-                return lufact!(version, W)
+                return lufact!(version, W; workgroupsize = wgs)
             end
         end
     else
@@ -148,7 +148,7 @@ function generate_problem(prob::SDEProblem, u0, p, jac_prototype, colorvec; kern
                     ndrange = size(u, 2),
                     workgroupsize = wgs
                 )
-                return lufact!(version, W)
+                return lufact!(version, W; workgroupsize = wgs)
             end
         end
         _Wfact!_t = let jac = prob.f.jac,
@@ -162,7 +162,7 @@ function generate_problem(prob::SDEProblem, u0, p, jac_prototype, colorvec; kern
                     ndrange = size(u, 2),
                     workgroupsize = wgs
                 )
-                return lufact!(version, W)
+                return lufact!(version, W; workgroupsize = wgs)
             end
         end
     else
