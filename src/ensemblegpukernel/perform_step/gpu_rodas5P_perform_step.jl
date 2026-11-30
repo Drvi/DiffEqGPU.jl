@@ -153,13 +153,9 @@
 end
 
 @muladd @inline function step!(integ::GPUARodas5PI{false, S, T}, ts, us) where {T, S}
-    beta1, beta2, qmax, qmin, gamma, qoldinit,
-        _ = build_adaptive_controller_cache(
-        integ.alg,
-        T
-    )
+    beta1, beta2, qmax, qmin, gamma, qoldinit, _ = integ.limits.controller
 
-    dt = integ.dtnew
+    dt = min(integ.dtnew, integ.limits.dtmax)
     t = integ.t
     p = integ.p
     tf = integ.tf
@@ -195,7 +191,7 @@ end
     EEst = convert(T, Inf)
 
     while EEst > convert(T, 1.0)
-        dt < convert(T, 1.0f-14) && error("dt<dtmin")
+        dt < integ.limits.dtmin && error("dt<dtmin")
 
         # Precalculations
         dtC21 = C21 / dt

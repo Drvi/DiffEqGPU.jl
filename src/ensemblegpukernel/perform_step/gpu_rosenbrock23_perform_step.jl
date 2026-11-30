@@ -72,12 +72,8 @@ end
 #############################Adaptive Version#####################################
 
 @muladd @inline function step!(integ::GPUARB23I{false, S, T}, ts, us) where {S, T}
-    beta1, beta2, qmax, qmin, gamma, qoldinit,
-        _ = build_adaptive_controller_cache(
-        integ.alg,
-        T
-    )
-    dt = integ.dtnew
+    beta1, beta2, qmax, qmin, gamma, qoldinit, _ = integ.limits.controller
+    dt = min(integ.dtnew, integ.limits.dtmax)
     t = integ.t
     p = integ.p
     tf = integ.tf
@@ -104,7 +100,7 @@ end
     mass_matrix = integ.f.mass_matrix
 
     while EEst > convert(T, 1.0)
-        dt < convert(T, 1.0f-14) && error("dt<dtmin")
+        dt < integ.limits.dtmin && error("dt<dtmin")
 
         γ = dt * d
 

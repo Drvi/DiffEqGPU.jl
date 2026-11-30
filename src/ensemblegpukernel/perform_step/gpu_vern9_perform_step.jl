@@ -126,13 +126,9 @@ end
 #############################Adaptive Version#####################################
 
 @muladd @inline function step!(integ::GPUAV9I{false, S, T}, ts, us) where {S, T}
-    beta1, beta2, qmax, qmin, gamma, qoldinit,
-        _ = build_adaptive_controller_cache(
-        integ.alg,
-        T
-    )
+    beta1, beta2, qmax, qmin, gamma, qoldinit, _ = integ.limits.controller
 
-    dt = integ.dtnew
+    dt = min(integ.dtnew, integ.limits.dtmax)
     t = integ.t
     p = integ.p
     tf = integ.tf
@@ -166,7 +162,7 @@ end
     EEst = convert(T, Inf)
 
     while EEst > convert(T, 1.0)
-        dt < convert(T, 1.0f-14) && error("dt<dtmin")
+        dt < integ.limits.dtmin && error("dt<dtmin")
 
         k1 = f(uprev, p, t)
         a = dt * a0201

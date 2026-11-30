@@ -225,7 +225,9 @@ end
         probs, prob::ODEProblem, alg; dt = 0.1f0,
         saveat = nothing, save_everystep = false, save_idxs = nothing, abstol = 1.0f-6,
         reltol = 1.0f-3, debug = false, callback = CallbackSet(nothing),
-        tstops = nothing, workgroupsize = nothing
+        tstops = nothing, workgroupsize = nothing, dtmin = 1.0e-14, dtmax = Inf,
+        maxiters = typemax(Int), beta1 = nothing, beta2 = nothing, qmax = nothing, qmin = nothing,
+        gamma = nothing
     )
 
 Run an adaptive `EnsembleGPUKernel` ODE solve on a batch of compatible problems. This is a
@@ -259,6 +261,12 @@ instead of a collection of `EnsembleSolution`s.
   - `tstops`: optional additional stopping times.
   - `workgroupsize`: the number of trajectories per workgroup of the kernel (a thread block
     on CUDA, a threadgroup on Metal). `nothing`, the default, lets the backend choose.
+  - `dtmin`: the smallest step. A shorter step throws `dt<dtmin`. Defaults to `1.0e-14`.
+  - `dtmax`: the longest step. Defaults to `Inf`.
+  - `maxiters`: the most accepted steps of a trajectory; one more throws. Defaults to
+    `typemax(Int)`.
+  - `beta1`, `beta2`, `qmax`, `qmin`, `gamma`: the constants of the step-size controller.
+    `nothing`, the default, keeps the algorithm's value.
 
 # Returns
 
@@ -286,7 +294,9 @@ function vectorized_asolve(
         save_everystep = false, save_idxs = nothing,
         abstol = 1.0f-6, reltol = 1.0f-3,
         debug = false, callback = CallbackSet(nothing), tstops = nothing,
-        workgroupsize = nothing, kwargs...
+        workgroupsize = nothing, dtmin = 1.0e-14, dtmax = Inf, maxiters = typemax(Int),
+        beta1 = nothing, beta2 = nothing, qmax = nothing, qmin = nothing, gamma = nothing,
+        kwargs...
     )
 
     backend = get_backend(probs)
@@ -338,6 +348,7 @@ function vectorized_asolve(
     idxs = kernel_save_idxs(prob, save_idxs)
     prob = convert(ImmutableODEProblem, prob)
     dt = convert(eltype(prob.tspan), dt)
+    limits = AdaptiveLimits(alg, eltype(prob.tspan); dtmin, dtmax, maxiters, beta1, beta2, qmax, qmin, gamma)
 
     if saveat_converted === nothing
         if save_everystep
@@ -368,7 +379,7 @@ function vectorized_asolve(
     ode_asolve_kernel(backend)(
         probs, alg, us, ts, _pack_kernel_scalar(backend, dt), callback, tstops,
         _pack_kernel_scalar(backend, abstol), _pack_kernel_scalar(backend, reltol),
-        saveat_converted, idxs, Val(save_everystep);
+        saveat_converted, idxs, _pack_kernel_scalar(backend, limits), Val(save_everystep);
         ndrange = length(probs), workgroupsize
     )
 
